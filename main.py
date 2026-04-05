@@ -17,29 +17,30 @@ ctk.set_default_color_theme("blue")
 
 class CryptoApp(ctk.CTk):
 
-    # -- Design-system tokens ------------------------------------------------
-    ACCENT = "#0d9488"           # teal-600
-    ACCENT_HOVER = "#0f766e"     # teal-700
-    ACCENT_LIGHT = "#14b8a6"     # teal-500
-    SIDEBAR_BG = "#1a1f2e"       # deep blue-grey
-    SIDEBAR_ACTIVE = "#0d9488"   # teal-600
-    CARD_BORDER = "#334155"      # slate-700
+    # Thiết kế giao diện và màu sắc
+    ACCENT = "#0d9488"           # Màu chủ đạo
+    ACCENT_HOVER = "#0f766e"     # Màu khi hover
+    ACCENT_LIGHT = "#14b8a6"     # Màu nhấn mạnh sáng hơn
+    SIDEBAR_BG = "#1a1f2e"       # Màu nền sidebar
+    SIDEBAR_ACTIVE = "#0d9488"   # Màu nền khi tab active
+    CARD_BORDER = "#334155"      # Màu viền card
 
-    FONT_TITLE = ("Segoe UI", 22, "bold")
-    FONT_SUBTITLE = ("Segoe UI", 15, "bold")
-    FONT_BODY = ("Segoe UI", 13)
-    FONT_MONO = ("Consolas", 13)
-    FONT_SMALL = ("Segoe UI", 11)
+    FONT_TITLE = ("Segoe UI", 22, "bold")       # Font cho tiêu đề chính
+    FONT_SUBTITLE = ("Segoe UI", 15, "bold")    # Font cho tiêu đề phụ
+    FONT_BODY = ("Segoe UI", 13)                # Font cho nội dung chính
+    FONT_MONO = ("Consolas", 13)                # Font monospace cho hiển thị mã và đường dẫn
+    FONT_SMALL = ("Segoe UI", 11)               # Font nhỏ hơn cho chú thích và thông tin phụ
 
-    SIDEBAR_WIDTH = 200
+    SIDEBAR_WIDTH = 200                 # Độ rộng của sidebar   
 
     def __init__(self):
         super().__init__()
 
-        self.title("PySec Cryptographic Application")
-        self.geometry("1100x750")
-        self.minsize(900, 600)
+        self.title("PySec Cryptographic Application")   # Tiêu đề của ứng dụng
+        self.geometry("1100x750")                       # Kích thước ban đầu của cửa sổ 
+        self.minsize(900, 600)                          # Kích thước tối thiểu của cửa sổ
 
+        # Khởi tạo controllers, models và views
         self.file_controller = FileEncryptionController()
         self.text_controller = TextEncryptionController()
         self.vault_model = PasswordVaultModel()
@@ -50,6 +51,7 @@ class CryptoApp(ctk.CTk):
         self.wiper_view = FileWiperView(self)
         self.hash_view = HashView(self)
 
+        # Biến để theo dõi tab hiện tại và các nút điều hướng
         self._nav_buttons: dict[str, ctk.CTkButton] = {}
         self._active_tab: str = ""
 
@@ -58,8 +60,7 @@ class CryptoApp(ctk.CTk):
 
         self.show_file_encryption_frame()
 
-    # -- Sidebar ---------------------------------------------------------------
-
+    # Sidebar và layout chính
     def create_sidebar(self):
         self.sidebar = ctk.CTkFrame(
             self, width=self.SIDEBAR_WIDTH, corner_radius=0,
@@ -136,8 +137,7 @@ class CryptoApp(ctk.CTk):
         for widget in self.main_area.winfo_children():
             widget.destroy()
 
-    # -- Reusable layout helpers ---------------------------------------------
-
+    # Tạo header cho mỗi trang
     def _create_page_header(self, parent, title, subtitle=None):
         hdr = ctk.CTkFrame(parent, fg_color="transparent")
         hdr.pack(fill="x", padx=24, pady=(18, 4))
@@ -147,7 +147,8 @@ class CryptoApp(ctk.CTk):
             ctk.CTkLabel(hdr, text=subtitle, font=self.FONT_SMALL,
                           text_color="gray60").pack(anchor="w", pady=(2, 0))
         return hdr
-
+    
+    # Tạo card để chứa nội dung chính
     def _create_card(self, parent, title=None, **pack_kw):
         defaults = dict(fill="x", padx=24, pady=8)
         defaults.update(pack_kw)
@@ -159,6 +160,7 @@ class CryptoApp(ctk.CTk):
                 anchor="w", padx=16, pady=(12, 4))
         return card
 
+    # Tạo hàng chứa các nút hành động
     def _create_action_row(self, parent, buttons):
         row = ctk.CTkFrame(parent, fg_color="transparent")
         row.pack(pady=12)
