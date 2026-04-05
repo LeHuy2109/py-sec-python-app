@@ -45,7 +45,7 @@ class VaultView(BaseView):
             title_text = "Create New Vault"
             instruction_text = "Set up 2FA first, then create a master password."
 
-        # -- Thẻ thông tin đăng nhập -----------------------------------------
+        # Thẻ thông tin đăng nhập
         cred_card = self._create_card(parent, title=title_text)
         ctk.CTkLabel(cred_card, text=instruction_text,
                       font=self.app.FONT_SMALL, text_color="gray60").pack(
@@ -83,14 +83,14 @@ class VaultView(BaseView):
         self.vault_totp_code.grid(row=totp_row + 1, column=0, columnspan=2,
                                    padx=8, pady=(2, 8), sticky="ew")
 
-        # -- Hàng nút thao tác -----------------------------------------------
+        # -- Hàng nút thao tác
         unlock_button_text = "Unlock Vault" if vault_exists else "Create Vault"
         self._create_action_row(cred_card, [
             {"text": unlock_button_text, "command": self.unlock_vault,
              "width": 200},
         ])
 
-        # -- Thẻ thiết lập 2FA -----------------------------------------------
+        # -- Thẻ thiết lập 2FA 
         totp_title = "Two-Factor Authentication" if not vault_exists else "2FA Management"
         totp_card = self._create_card(parent, title=totp_title)
         if not vault_exists:
@@ -182,7 +182,7 @@ class VaultView(BaseView):
             messagebox.showerror("Unlock Failed", error_msg)
 
     def show_vault_main_screen(self, parent):
-        # -- Thẻ 1: Tác vụ Vault ---------------------------------------------
+        # -- Thẻ 1: Tác vụ Vault
         actions_card = self._create_card(parent, title="Vault Actions")
         self._create_action_row(actions_card, [
             {"text": "Add Entry", "command": self.add_vault_entry, "width": 140},
@@ -194,7 +194,7 @@ class VaultView(BaseView):
              "fg_color": "#6b2126", "hover_color": "#991b1b"},
         ])
 
-        # -- Thẻ 2: Tìm kiếm -------------------------------------------------
+        # -- Thẻ 2: Tìm kiếm
         search_card = self._create_card(parent, title="Search Entries")
         search_inner = ctk.CTkFrame(search_card, fg_color="transparent")
         search_inner.pack(fill="x", padx=16, pady=(4, 12))
@@ -215,7 +215,7 @@ class VaultView(BaseView):
             fg_color="#475569", hover_color="#64748b",
         ).pack(side="left", padx=2)
 
-        # -- Thẻ 3: Danh sách bản ghi ----------------------------------------
+        # -- Thẻ 3: Danh sách bản ghi 
         list_card = self._create_card(parent, title="Entries",
                                        fill="both", expand=True)
         self.vault_list_frame = ctk.CTkScrollableFrame(
@@ -338,7 +338,7 @@ class VaultView(BaseView):
 
         window = ctk.CTkToplevel(self.app)
         window.title("Edit Entry")
-        window.geometry("500x450")
+        window.geometry("500x525")
 
         ctk.CTkLabel(window, text="Account Name:").pack(pady=5)
         account_entry = ctk.CTkEntry(window, width=400)

@@ -1,3 +1,4 @@
-.enc
+*.enc
 __pycache__/
 venv/
+sec-py/
