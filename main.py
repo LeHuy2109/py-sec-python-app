@@ -3,13 +3,7 @@
 from src.controllers.file_encryption_controller import FileEncryptionController
 from src.controllers.text_encryption_controller import TextEncryptionController
 from src.models.password_vault_model import PasswordVaultModel
-from src.views import (
-    FileEncryptionView,
-    TextEncryptionView,
-    VaultView,
-    FileWiperView,
-    HashView,
-)
+from src.views import FileEncryptionView, TextEncryptionView, VaultView, FileWiperView, HashView
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
