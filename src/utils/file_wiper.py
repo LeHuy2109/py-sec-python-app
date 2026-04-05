@@ -5,27 +5,17 @@ from typing import Callable, Optional
 
 class FileWiper:
     """
-    Công cụ xóa tệp bằng cách ghi đè rồi xóa khỏi ổ đĩa.
+    Chức năng: Xóa tệp bằng cách ghi đè dữ liệu trước khi xóa hẳn khỏi hệ thống.
 
-    NHỮNG GIỚI HẠN QUAN TRỌNG CẦN ĐỌC KỸ:
+    LƯU Ý QUAN TRỌNG VỀ GIỚI HẠN CỦA TOOL:
 
-    * **Ổ thể rắn, USB, thẻ nhớ và bộ nhớ gắn liền trong máy** thường dùng cơ chế
-      dàn đều ô nhớ và đổi vị trí ghi thật bên trong. Vì vậy việc ghi đè lên tệp
-      ở mức thông thường *không* có nghĩa là toàn bộ dữ liệu cũ đã biến mất khỏi
-      phần cứng. Dữ liệu vẫn có thể bị khôi phục bởi công cụ chuyên dụng. Đây là
-      giới hạn của phần cứng, phần mềm đơn thuần không thể xử lý triệt để.
-    * **Hệ thống tệp có nhật ký** và **hệ thống tệp sao chép khi ghi** có thể còn
-      giữ lại bản sao cũ của dữ liệu trong vùng nhật ký, ảnh chụp nhanh hoặc các
-      khối lưu trữ cũ.
-    * **Dịch vụ đồng bộ đám mây hoặc bản sao lưu** có thể còn giữ lại thêm các bản
-      sao của cùng một tệp ở nơi khác.
+    * **Vấn đề với SSD, USB và thẻ nhớ:** Các thiết bị lưu trữ dạng flash này thường dùng cơ chế Wear Leveling (cân bằng độ mòn). Tức là khi tool ra lệnh ghi đè, bộ điều khiển của ổ cứng có thể sẽ ghi data mới sang một block nhớ vật lý khác để bảo vệ tuổi thọ ổ, thay vì đè thẳng lên block cũ. Do đó, dữ liệu gốc ở mức vật lý có thể vẫn còn sót lại và các bên chuyên cứu dữ liệu (can thiệp sâu vào phần cứng) vẫn có thể khôi phục được. Đây là giới hạn cứng của thiết bị, phần mềm ở tầng user bình thường không thể can thiệp triệt để.
+    * **Vấn đề với Hệ thống tập tin (File System):** Nếu dùng các file system dạng Journaling hoặc Copy-on-Write, hệ điều hành có thể vẫn lưu lại vết hoặc các bản sao cũ của data trong file log, snapshot, hoặc các block lưu trữ dự phòng.
+    * **Đồng bộ đám mây:** Nếu thư mục đang bật đồng bộ (OneDrive, Google Drive, v.v.) thì xóa ở local vẫn có thể còn bản sao trên cloud.
 
-    Công cụ này chỉ cố gắng ghi đè rồi xóa trong khả năng tốt nhất trên ổ đĩa từ
-    truyền thống. Nó phù hợp cho học tập và minh họa. Nó **không** bảo đảm rằng
-    dữ liệu chắc chắn không thể khôi phục trên mọi loại thiết bị lưu trữ.
+    Tóm lại: Chức năng này hoạt động theo kiểu "best effort", chạy chuẩn và hiệu quả nhất trên ổ cứng HDD cơ truyền thống. Chức năng này chủ yếu phù hợp để làm project học tập và demo thuật toán. Nó KHÔNG đảm bảo dữ liệu bị xóa vĩnh viễn 100% trên mọi loại ổ cứng hiện nay.
 
-    Với dữ liệu thật sự nhạy cảm trên thiết bị nhớ dùng chip nhớ, cách đáng tin
-    hơn là mã hóa toàn bộ ổ đĩa rồi hủy khóa giải mã, hoặc phá hủy vật lý thiết bị.
+    Thực tế với dữ liệu cực kỳ nhạy cảm lưu trên SSD/Flash, giải pháp an toàn nhất là mã hóa toàn bộ ổ đĩa (Full Disk Encryption) ngay từ đầu rồi hủy khóa giải mã, hoặc đơn giản là... đập nát cái ổ đĩa đó đi.
     """
 
     # Thông tin mô tả phương pháp để giao diện dùng làm nhãn và lời giải thích
