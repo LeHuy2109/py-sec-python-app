@@ -2,7 +2,7 @@ import os
 import customtkinter as ctk
 import pyperclip
 import qrcode
-from PIL import Image, ImageTk
+from PIL import ImageTk
 from tkinter import messagebox
 
 from src.models.password_vault_model import PasswordVaultModel
