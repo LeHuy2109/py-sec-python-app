@@ -1,41 +1,29 @@
-"""
-Task coordination utilities for UI operations.
-
-Provides mechanisms for:
-- Cancellation of long-running tasks
-- Thread-safe task state management
-- Prevention of duplicate concurrent operations
-"""
-
 import threading
 from typing import Optional, Callable, Any
 
 
 class CancellationToken:
-    """A token that can be used to request cancellation of an operation."""
+    """ Token để yêu cầu hủy bỏ một tác vụ đang chạy. """
 
     def __init__(self):
         self._cancelled = threading.Event()
 
     def cancel(self):
-        """Request cancellation of the operation."""
+        """Yêu cầu hủy bỏ tác vụ."""
         self._cancelled.set()
 
     def is_cancelled(self) -> bool:
-        """Check if cancellation has been requested."""
+        """Kiểm tra xem tác vụ đã được yêu cầu hủy bỏ chưa."""
         return self._cancelled.is_set()
 
     def reset(self):
-        """Reset the cancellation state (for token reuse)."""
+        """Đặt lại trạng thái hủy bỏ, cho phép tái sử dụng token cho tác vụ mới."""
         self._cancelled.clear()
 
 
 class TaskGuard:
     """
-    Guards against duplicate concurrent execution of the same task.
-
-    Use this to prevent users from clicking the same button multiple times
-    and starting duplicate operations.
+    Guard để đảm bảo rằng chỉ có một tác vụ chạy tại một thời điểm. Sử dụng lock để đồng bộ hóa truy cập.
     """
 
     def __init__(self):
@@ -45,8 +33,7 @@ class TaskGuard:
 
     def try_acquire(self) -> bool:
         """
-        Try to acquire the guard. Returns True if acquired, False if already running.
-        Call release() when done.
+        Thử cố gắng bắt đầu một tác vụ mới. Trả về True nếu thành công, False nếu đã có tác vụ đang chạy.
         """
         with self._lock:
             if self._running:
@@ -56,13 +43,13 @@ class TaskGuard:
             return True
 
     def release(self):
-        """Release the guard."""
+        """ Kết thúc tác vụ hiện tại."""
         with self._lock:
             self._running = False
             self._current_thread = None
 
     def is_running(self) -> bool:
-        """Check if a task is currently running."""
+        """Kiểm tra xem tác vụ có đang chạy không."""
         with self._lock:
             return self._running
 
@@ -78,9 +65,8 @@ class TaskGuard:
 
 class TaskContext:
     """
-    Context for a long-running task with cancellation and progress tracking.
-
-    Combines a cancellation token and task guard for convenient use.
+    Context để quản lý một tác vụ, bao gồm việc bắt đầu, kết thúc và hủy bỏ tác vụ. 
+    Sử dụng TaskGuard để đảm bảo chỉ có một tác vụ chạy tại một thời điểm và CancellationToken để yêu cầu hủy bỏ tác vụ.
     """
 
     def __init__(self):
@@ -89,7 +75,7 @@ class TaskContext:
 
     def start(self) -> bool:
         """
-        Start a new task. Returns True if started, False if already running.
+        Bắt đầu một tác vụ mới. Trả về True nếu tác vụ được bắt đầu thành công, False nếu đã có tác vụ đang chạy.
         """
         if not self.guard.try_acquire():
             return False
@@ -97,18 +83,18 @@ class TaskContext:
         return True
 
     def finish(self):
-        """Mark task as finished. Safe to call multiple times."""
+        """Đánh dấu tác vụ hiện tại đã hoàn thành và giải phóng guard."""
         if self.guard.is_running():
             self.guard.release()
 
     def cancel(self):
-        """Request cancellation of the current task."""
+        """Yêu cầu hủy bỏ tác vụ hiện tại."""
         self.token.cancel()
 
     def is_running(self) -> bool:
-        """Check if task is currently running."""
+        """Kiểm tra xem tác vụ có đang chạy không."""
         return self.guard.is_running()
 
     def is_cancelled(self) -> bool:
-        """Check if cancellation has been requested."""
+        """Kiểm tra xem đã yêu cầu hủy bỏ chưa."""
         return self.token.is_cancelled()
