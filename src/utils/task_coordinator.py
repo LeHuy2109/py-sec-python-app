@@ -1,5 +1,5 @@
 import threading
-from typing import Optional, Callable, Any
+from typing import Optional
 
 
 class CancellationToken:
