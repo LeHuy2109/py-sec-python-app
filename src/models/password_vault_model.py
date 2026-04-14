@@ -5,7 +5,6 @@ import pyotp
 from typing import List, Dict, Optional, Any, Tuple
 from ..utils.crypto_utils import CryptoUtils
 
-
 class PasswordVaultModel:
 
     def __init__(self, vault_path: str = "vault.enc"):

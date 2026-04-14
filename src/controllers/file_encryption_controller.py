@@ -243,65 +243,102 @@ class FileEncryptionController:
                 cancel_checker = lambda: self._check_cancellation_encrypt(cancel_token, key, output_path)
 
                 if algorithm == 'AES-256-GCM':
-                    input_data = bytearray()    
-                    # Đọc file theo chunk, kiểm tra yêu cầu hủy bỏ và cập nhật tiến độ trong quá trình mã hóa
-                    for chunk, is_cancelled, _ in self._chunk_generator(
+                    # Tạo encryptor AES-GCM cho mã hóa theo dòng
+                    encryptor, nonce = CryptoUtils.create_aes_gcm_encryptor(key)
+                    # Ghi nonce vào file đầu ra
+                    fout.write(nonce)
+                    # Ghi 16 byte placeholder cho tag
+                    tag_position = fout.tell()
+                    fout.write(b'\x00' * 16)
+
+                    # Đọc file theo chunk, mã hóa và ghi vào file đầu ra
+                    for chunk, is_cancelled, is_last_chunk in self._chunk_generator(
                         fin, file_size, chunk_size, start_time, progress_callback, cancel_checker, file_size
                     ):
                         if is_cancelled:
                             return chunk
-                        input_data.extend(chunk)
+                        # Mã hóa chunk và ghi ngay vào file đầu ra
+                        fout.write(encryptor.update(chunk))
 
-                    # Mã hóa dữ liệu đã đọc bằng AES-GCM và ghi nonce, tag, ciphertext vào file đầu ra
-                    ciphertext, nonce, tag = CryptoUtils.encrypt_aes_gcm(bytes(input_data), key)
-                    fout.write(nonce)
-                    fout.write(tag)
-                    fout.write(ciphertext)
+                    # Hoàn tất quá trình mã hóa và lấy tag xác thực
+                    final_block = encryptor.finalize()
+                    if final_block:
+                        fout.write(final_block)
+                    # Quay lại vị trí placeholder để ghi đè tag thực tế vào file
+                    fout.seek(tag_position)
+                    fout.write(encryptor.tag)
 
                 elif algorithm == '3DES':
-                    input_data = bytearray()
-                    # Đọc file theo chunk, kiểm tra yêu cầu hủy bỏ và cập nhật tiến độ trong quá trình mã hóa
-                    for chunk, is_cancelled, _ in self._chunk_generator(
+                    # Tạo cipher 3DES CBC cho mã hóa theo dòng
+                    cipher, iv = CryptoUtils.create_3des_cipher(key)
+                    # Ghi IV vào file đầu ra
+                    fout.write(iv)
+
+                    # Đọc file theo chunk, mã hóa và ghi vào file đầu ra
+                    # Chunk size (64KB) đã là bội số của block_size (8 bytes)
+                    for chunk, is_cancelled, is_last_chunk in self._chunk_generator(
                         fin, file_size, chunk_size, start_time, progress_callback, cancel_checker, file_size
                     ):
                         if is_cancelled:
                             return chunk
-                        input_data.extend(chunk)
-                    
-                    # Mã hóa dữ liệu đã đọc bằng 3DES và ghi IV, ciphertext vào file đầu ra
-                    ciphertext, iv = CryptoUtils.encrypt_3des(bytes(input_data), key)
-                    fout.write(iv)
-                    fout.write(ciphertext)
+                        if is_last_chunk:
+                            # Chunk cuối cùng: thêm padding trước khi mã hóa
+                            fout.write(cipher.encrypt(CryptoUtils.pad_data(chunk, CryptoUtils.DES3_BLOCK_SIZE)))
+                        else:
+                            # Chunk không phải cuối: mã hóa
+                            fout.write(cipher.encrypt(chunk))
+
+                    # Xử lý trường hợp file rỗng (0 bytes): cần ghi padding block rỗng
+                    if file_size == 0:
+                        fout.write(cipher.encrypt(CryptoUtils.pad_data(b'', CryptoUtils.DES3_BLOCK_SIZE)))
 
                 elif algorithm == 'Blowfish':
-                    input_data = bytearray()
-                    # Đọc file theo chunk, kiểm tra yêu cầu hủy bỏ và cập nhật tiến độ trong quá trình mã hóa
-                    for chunk, is_cancelled, _ in self._chunk_generator(
+                    # Tạo cipher Blowfish CBC cho mã hóa theo dòng
+                    cipher, iv = CryptoUtils.create_blowfish_cipher(key)
+                    # Ghi IV vào file đầu ra
+                    fout.write(iv)
+
+                    # Đọc file theo chunk, mã hóa và ghi vào file đầu ra
+                    # Chunk size (64KB) đã là bội số của block_size (8 bytes)
+                    for chunk, is_cancelled, is_last_chunk in self._chunk_generator(
                         fin, file_size, chunk_size, start_time, progress_callback, cancel_checker, file_size
                     ):
                         if is_cancelled:
                             return chunk
-                        input_data.extend(chunk)
-                    # Mã hóa dữ liệu đã đọc bằng Blowfish và ghi IV, ciphertext vào file đầu ra
-                    ciphertext, iv = CryptoUtils.encrypt_blowfish(bytes(input_data), key)
-                    fout.write(iv)
-                    fout.write(ciphertext)
+                        if is_last_chunk:
+                            # Chunk cuối cùng: thêm padding trước khi mã hóa
+                            fout.write(cipher.encrypt(CryptoUtils.pad_data(chunk, CryptoUtils.BLOWFISH_BLOCK_SIZE)))
+                        else:
+                            # Chunk không phải cuối: mã hóa và ghi ngay
+                            fout.write(cipher.encrypt(chunk))
+
+                    # Xử lý trường hợp file rỗng (0 byte): cần ghi padding block rỗng
+                    if file_size == 0:
+                        fout.write(cipher.encrypt(CryptoUtils.pad_data(b'', CryptoUtils.BLOWFISH_BLOCK_SIZE)))
 
                 elif algorithm == 'ChaCha20-Poly1305':
-                    input_data = bytearray()
-                    # Đọc file theo chunk, kiểm tra yêu cầu hủy bỏ và cập nhật tiến độ trong quá trình mã hóa
-                    for chunk, is_cancelled, _ in self._chunk_generator(
+                    # Tạo cipher ChaCha20-Poly1305 cho mã hóa theo dòng
+                    cipher = CryptoUtils.create_chacha20_encryptor(key)
+                    # Ghi nonce (12 bytes) vào file đầu ra
+                    fout.write(cipher.nonce)
+                    # Ghi 16 byte placeholder cho tag
+                    tag_position = fout.tell()
+                    fout.write(b'\x00' * 16)
+
+                    # Đọc file theo chunk, mã hóa và ghi vào file đầu ra
+                    for chunk, is_cancelled, is_last_chunk in self._chunk_generator(
                         fin, file_size, chunk_size, start_time, progress_callback, cancel_checker, file_size
                     ):
                         if is_cancelled:
                             return chunk
-                        input_data.extend(chunk)
-                    
-                    # Mã hóa dữ liệu đã đọc bằng ChaCha20-Poly1305 và ghi nonce, tag, ciphertext vào file đầu ra
-                    ciphertext, nonce, tag = CryptoUtils.encrypt_chacha20_poly1305(bytes(input_data), key)
-                    fout.write(nonce)
+                        # Mã hóa chunk và ghi vào file đầu ra
+                        fout.write(cipher.encrypt(chunk))
+
+                    # Tính toán tag xác thực sau khi mã hóa toàn bộ dữ liệu
+                    tag = cipher.digest()
+                    # Quay lại vị trí placeholder để ghi đè tag vào file
+                    fout.seek(tag_position)
                     fout.write(tag)
-                    fout.write(ciphertext)
 
                 else:
                     return False, f"Unsupported algorithm: {algorithm}"
@@ -425,52 +462,76 @@ class FileEncryptionController:
 
                             header_size = fin.tell()
                             data_size = file_size - header_size
-                            # Đọc phần dữ liệu đã mã hóa theo chunk, kiểm tra yêu cầu hủy bỏ và cập nhật tiến độ trong quá trình giải mã
-                            ciphertext_bytes = bytearray()
+
+                            # Tạo decryptor AES-GCM cho giải mã theo dòng
+                            decryptor = CryptoUtils.create_aes_gcm_decryptor(key, nonce, tag)
+
+                            # Đọc và giải mã theo chunk, ghi ngay vào file đầu ra
                             for chunk, is_cancelled, _ in self._chunk_generator(
                                 fin, data_size, chunk_size, start_time, progress_callback, cancel_checker, data_size
                             ):
                                 if is_cancelled:
                                     return chunk
-                                ciphertext_bytes.extend(chunk)
-                            # Giải mã dữ liệu đã đọc bằng AES-GCM và ghi plaintext vào file đầu ra
-                            plaintext = CryptoUtils.decrypt_aes_gcm(bytes(ciphertext_bytes), key, nonce, tag)
-                            fout.write(plaintext)
+                                # Giải mã chunk và ghi ngay vào file đầu ra, không tích lũy trong RAM
+                                fout.write(decryptor.update(chunk))
+
+                            # Hoàn tất giải mã và xác thực tag
+                            final_block = decryptor.finalize()
+                            if final_block:
+                                fout.write(final_block)
 
                         elif algorithm == '3DES':
                             iv = fin.read(8)        # Lấy vector khởi tạo 8 byte từ file đầu vào
 
                             header_size = fin.tell()
                             data_size = file_size - header_size
-                            ciphertext_bytes = bytearray()
-                            # Đọc phần dữ liệu đã mã hóa theo chunk, kiểm tra yêu cầu hủy bỏ và cập nhật tiến độ trong quá trình giải mã
-                            for chunk, is_cancelled, _ in self._chunk_generator(
+
+                            # Tạo cipher 3DES CBC cho giải mã theo dòng
+                            cipher, _ = CryptoUtils.create_3des_cipher(key, iv)
+
+                            # Giải mã theo chunk với cơ chế buffer chunk trước đó
+                            # Giữ lại chunk cuối cùng để xử lý unpadding
+                            prev_decrypted = None
+                            for chunk, is_cancelled, is_last_chunk in self._chunk_generator(
                                 fin, data_size, chunk_size, start_time, progress_callback, cancel_checker, data_size
                             ):
                                 if is_cancelled:
                                     return chunk
-                                ciphertext_bytes.extend(chunk)
-                            
-                            # Giải mã dữ liệu đã đọc bằng 3DES và ghi plaintext vào file đầu ra
-                            plaintext = CryptoUtils.decrypt_3des(bytes(ciphertext_bytes), key, iv)
-                            fout.write(plaintext)
+                                decrypted_chunk = cipher.decrypt(chunk)
+                                if prev_decrypted is not None:
+                                    # Ghi chunk đã giải mã trước đó
+                                    fout.write(prev_decrypted)
+                                prev_decrypted = decrypted_chunk
+
+                            # Chunk cuối cùng: xử lý unpadding trước khi ghi
+                            if prev_decrypted is not None:
+                                fout.write(CryptoUtils.unpad_data(prev_decrypted, CryptoUtils.DES3_BLOCK_SIZE))
 
                         elif algorithm == 'Blowfish':
                             iv = fin.read(8)     # Lấy vector khởi tạo 8 byte từ file đầu vào
                             header_size = fin.tell()
                             data_size = file_size - header_size
-                            ciphertext_bytes = bytearray()
-                            # Đọc phần dữ liệu đã mã hóa theo chunk, kiểm tra yêu cầu hủy bỏ và cập nhật tiến độ trong quá trình giải mã
-                            for chunk, is_cancelled, _ in self._chunk_generator(
+
+                            # Tạo cipher Blowfish CBC cho giải mã theo dòng
+                            cipher, _ = CryptoUtils.create_blowfish_cipher(key, iv)
+
+                            # Giải mã theo chunk với cơ chế buffer chunk trước đó
+                            # Giữ lại chunk cuối cùng để xử lý unpadding
+                            prev_decrypted = None
+                            for chunk, is_cancelled, is_last_chunk in self._chunk_generator(
                                 fin, data_size, chunk_size, start_time, progress_callback, cancel_checker, data_size
                             ):
                                 if is_cancelled:
                                     return chunk
-                                ciphertext_bytes.extend(chunk)
-                            
-                            # Giải mã dữ liệu đã đọc bằng Blowfish và ghi plaintext vào file đầu ra
-                            plaintext = CryptoUtils.decrypt_blowfish(bytes(ciphertext_bytes), key, iv)
-                            fout.write(plaintext)
+                                decrypted_chunk = cipher.decrypt(chunk)
+                                if prev_decrypted is not None:
+                                    # Ghi chunk đã giải mã trước đó
+                                    fout.write(prev_decrypted)
+                                prev_decrypted = decrypted_chunk
+
+                            # Chunk cuối cùng: xử lý unpadding trước khi ghi
+                            if prev_decrypted is not None:
+                                fout.write(CryptoUtils.unpad_data(prev_decrypted, CryptoUtils.BLOWFISH_BLOCK_SIZE))
 
                         elif algorithm == 'ChaCha20-Poly1305':
                             nonce = fin.read(12)    # Lấy nonce 12 byte từ file đầu vào
@@ -478,20 +539,21 @@ class FileEncryptionController:
 
                             header_size = fin.tell()
                             data_size = file_size - header_size
-                            ciphertext_bytes = bytearray()
-                            # Đọc phần dữ liệu đã mã hóa theo chunk, kiểm tra yêu cầu hủy bỏ và cập nhật tiến độ trong quá trình giải mã
+
+                            # Tạo cipher ChaCha20-Poly1305 cho giải mã theo dòng
+                            cipher = CryptoUtils.create_chacha20_decryptor(key, nonce)
+
+                            # Đọc và giải mã theo chunk, ghi ngay vào file đầu ra
                             for chunk, is_cancelled, _ in self._chunk_generator(
                                 fin, data_size, chunk_size, start_time, progress_callback, cancel_checker, data_size
                             ):
                                 if is_cancelled:
                                     return chunk
-                                ciphertext_bytes.extend(chunk)
-                            
-                            # Giải mã dữ liệu đã đọc bằng ChaCha20-Poly1305 và ghi plaintext vào file đầu ra
-                            plaintext = CryptoUtils.decrypt_chacha20_poly1305(
-                                bytes(ciphertext_bytes), key, nonce, tag
-                            )
-                            fout.write(plaintext)
+                                # Giải mã chunk và ghi ngay vào file đầu ra
+                                fout.write(cipher.decrypt(chunk))
+
+                            # Xác thực tag MAC sau khi giải mã toàn bộ dữ liệu
+                            cipher.verify(tag)
 
                         else:
                             # Không hỗ trợ thuật toán được chỉ định, xóa file tạm nếu đã tạo và trả về lỗi

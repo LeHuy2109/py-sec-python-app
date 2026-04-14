@@ -1,7 +1,6 @@
 import threading
 from typing import Optional
 
-
 class CancellationToken:
     """ Token để yêu cầu hủy bỏ một tác vụ đang chạy. """
 

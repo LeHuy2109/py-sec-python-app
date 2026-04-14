@@ -353,6 +353,111 @@ class CryptoUtils:
         cipher = ChaCha20_Poly1305.new(key=key, nonce=nonce)
         return cipher.decrypt_and_verify(ciphertext, tag)
 
+    DES3_BLOCK_SIZE = DES3.block_size      # 8 bytes
+    BLOWFISH_BLOCK_SIZE = Blowfish.block_size  # 8 bytes
+
+    @staticmethod
+    def create_aes_gcm_encryptor(key: bytes) -> Tuple:
+        """ Tạo encryptor AES-256-GCM cho mã hóa theo dòng (streaming).
+            Arg:
+                key: Khóa mã hóa AES 256-bit.
+            Trả về:
+                Tuple (encryptor, nonce) - đối tượng encryptor có phương thức update()/finalize() và nonce 12 byte."""
+        nonce = CryptoUtils.secure_random_bytes(12)
+        cipher = Cipher(
+            algorithms.AES(key),
+            modes.GCM(nonce),
+            backend=default_backend()
+        )
+        return cipher.encryptor(), nonce
+
+    @staticmethod
+    def create_aes_gcm_decryptor(key: bytes, nonce: bytes, tag: bytes):
+        """ Tạo decryptor AES-256-GCM cho giải mã theo dòng (streaming).
+            Arg:
+                key: Khóa giải mã AES 256-bit.
+                nonce: Giá trị nonce 12 byte.
+                tag: Giá trị tag xác thực 16 byte.
+            Trả về:
+                Đối tượng decryptor có phương thức update()/finalize()."""
+        cipher = Cipher(
+            algorithms.AES(key),
+            modes.GCM(nonce, tag),
+            backend=default_backend()
+        )
+        return cipher.decryptor()
+
+    @staticmethod
+    def create_3des_cipher(key: bytes, iv: bytes = None) -> Tuple:
+        """ Tạo cipher 3DES CBC cho mã hóa/giải mã theo dòng (streaming).
+            Arg:
+                key: Khóa mã hóa, sẽ được cắt/đệm cho đủ 24 byte.
+                iv: Vector khởi tạo 8 byte. Nếu None sẽ tạo ngẫu nhiên.
+            Trả về:
+                Tuple (cipher, iv) - đối tượng cipher có phương thức encrypt()/decrypt() và IV."""
+        key = key[:24]
+        if len(key) < 24:
+            key = key.ljust(24, b'\0')
+        if iv is None:
+            iv = CryptoUtils.secure_random_bytes(8)
+        cipher = DES3.new(key, DES3.MODE_CBC, iv)
+        return cipher, iv
+
+    @staticmethod
+    def create_blowfish_cipher(key: bytes, iv: bytes = None) -> Tuple:
+        """ Tạo cipher Blowfish CBC cho mã hóa/giải mã theo dòng (streaming).
+            Arg:
+                key: Khóa mã hóa, tối đa 56 byte.
+                iv: Vector khởi tạo 8 byte. Nếu None sẽ tạo ngẫu nhiên.
+            Trả về:
+                Tuple (cipher, iv) - đối tượng cipher có phương thức encrypt()/decrypt() và IV."""
+        key = key[:56]
+        if iv is None:
+            iv = CryptoUtils.secure_random_bytes(8)
+        cipher = Blowfish.new(key, Blowfish.MODE_CBC, iv)
+        return cipher, iv
+
+    @staticmethod
+    def create_chacha20_encryptor(key: bytes) -> Any:
+        """ Tạo cipher ChaCha20-Poly1305 cho mã hóa theo dòng (streaming).
+            Arg:
+                key: Khóa mã hóa 32 byte.
+            Trả về:
+                Đối tượng cipher có phương thức encrypt()/digest() và thuộc tính nonce."""
+        key = key[:32]
+        return ChaCha20_Poly1305.new(key=key)
+
+    @staticmethod
+    def create_chacha20_decryptor(key: bytes, nonce: bytes) -> Any:
+        """ Tạo cipher ChaCha20-Poly1305 cho giải mã theo dòng (streaming).
+            Arg:
+                key: Khóa giải mã 32 byte.
+                nonce: Giá trị nonce 12 byte.
+            Trả về:
+                Đối tượng cipher có phương thức decrypt()/verify()."""
+        key = key[:32]
+        return ChaCha20_Poly1305.new(key=key, nonce=nonce)
+
+    @staticmethod
+    def pad_data(data: bytes, block_size: int) -> bytes:
+        """ Thêm byte đệm (padding) cho dữ liệu theo chuẩn PKCS7.
+            Arg:
+                data: Dữ liệu cần thêm padding.
+                block_size: Kích thước khối của thuật toán mã hóa.
+            Trả về:
+                Dữ liệu đã được thêm padding."""
+        return pad(data, block_size)
+
+    @staticmethod
+    def unpad_data(data: bytes, block_size: int) -> bytes:
+        """ Loại bỏ byte đệm (padding) khỏi dữ liệu theo chuẩn PKCS7.
+            Arg:
+                data: Dữ liệu cần loại bỏ padding.
+                block_size: Kích thước khối của thuật toán mã hóa.
+            Trả về:
+                Dữ liệu đã loại bỏ padding."""
+        return unpad(data, block_size)
+
     @staticmethod
     def compute_file_hash(
         file_path: str,
