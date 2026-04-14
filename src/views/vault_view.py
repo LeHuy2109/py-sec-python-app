@@ -90,20 +90,19 @@ class VaultView(BaseView):
              "width": 200},
         ])
 
-        # -- Thẻ thiết lập 2FA 
-        totp_title = "Two-Factor Authentication" if not vault_exists else "2FA Management"
-        totp_card = self._create_card(parent, title=totp_title)
+        # Chỉ hiển thị thiết lập 2FA khi tạo vault mới
         if not vault_exists:
+            totp_card = self._create_card(parent, title="Two-Factor Authentication")
             ctk.CTkLabel(
                 totp_card,
                 text="First time? Set up 2FA before creating your vault.",
                 font=self.app.FONT_SMALL, text_color="gray60",
             ).pack(anchor="w", padx=16, pady=(0, 4))
-        self._create_action_row(totp_card, [
-            {"text": "Setup 2FA" if not vault_exists else "Reset 2FA (Advanced)",
-             "command": self.setup_totp, "width": 200,
-             "fg_color": "#475569", "hover_color": "#64748b"},
-        ])
+            self._create_action_row(totp_card, [
+                {"text": "Setup 2FA",
+                 "command": self.setup_totp, "width": 200,
+                 "fg_color": "#475569", "hover_color": "#64748b"},
+            ])
 
     def setup_totp(self):
         secret, uri = self.vault_model.setup_totp()
