@@ -99,7 +99,6 @@ class PasswordVaultModel:
                 # Tải danh sách tài khoản
                 self.master_key = temp_key
                 self.entries = vault_data.get('entries', [])
-                self._ensure_entry_ids()  # Đảm bảo tính tương thích ngược
                 self.totp_secret = stored_totp_secret
                 return True
 
@@ -313,18 +312,6 @@ class PasswordVaultModel:
             'missing_category': missing_category,
             'total': len(self.entries),
         }
-
-    def _ensure_entry_ids(self):
-        """Đảm bảo tất cả các tài khoản đều có ID duy nhất để tương thích ngược."""
-        needs_save = False
-        for entry in self.entries:
-            if 'id' not in entry:
-                entry['id'] = str(uuid.uuid4())
-                needs_save = True
-
-        # Tự động lưu nếu chúng ta vừa thêm ID để duy trì tính nhất quán
-        if needs_save and self.master_key:
-            self._save_vault(self._get_current_salt())
 
     @staticmethod
     def setup_totp() -> tuple[str, str]:
